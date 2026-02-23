@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vermont Stone Quarries Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: #f5f5f5;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);
+            color: white;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            font-size: 16px;
+            opacity: 0.95;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            height: calc(100vh - 120px);
+            gap: 0;
+        }
+
+        .sidebar {
+            background: white;
+            border-right: 1px solid #ddd;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .stats-overview {
+            background: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid #cbd5e0;
+        }
+
+        .stats-overview h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #2d3748;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #cbd5e0;
+        }
+
+        .stat-item:last-child {
+            border-bottom: none;
+        }
+
+        .stat-label {
+            color: #4a5568;
+            font-size: 14px;
+        }
+
+        .stat-value {
+            font-weight: 700;
+            color: #2d3748;
+            font-size: 16px;
+        }
+
+        .legend {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .legend h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #2d3748;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            font-size: 13px;
+        }
+
+        .legend-marker {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            margin-right: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .legend-marker.granite { background: #8b4513; }
+        .legend-marker.marble { background: #e8e8e8; color: #333; }
+        .legend-marker.slate { background: #475569; }
+        .legend-marker.mixed { background: linear-gradient(135deg, #8b4513 0%, #e8e8e8 50%, #475569 100%); }
+
+        .quarry-list {
+            margin-top: 20px;
+        }
+
+        .quarry-list h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #2d3748;
+        }
+
+        .quarry-item {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .quarry-item:hover {
+            border-color: #4a5568;
+            box-shadow: 0 2px 8px rgba(74, 85, 104, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .quarry-item.selected {
+            border-color: #2d3748;
+            background: #f7fafc;
+            box-shadow: 0 2px 12px rgba(45, 55, 72, 0.3);
+        }
+
+        .quarry-name {
+            font-weight: 600;
+            color: #2d3748;
+            font-size: 15px;
+            margin-bottom: 4px;
+        }
+
+        .quarry-location {
+            color: #718096;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+
+        .quarry-type {
+            display: inline-block;
+            background: #edf2f7;
+            color: #4a5568;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .quarry-status {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 5px;
+        }
+
+        .quarry-status.active {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .quarry-status.inactive {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+
+        .quarry-status.unknown {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+
+        .popup-content {
+            min-width: 280px;
+        }
+
+        .popup-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #4a5568;
+        }
+
+        .popup-location {
+            color: #718096;
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+
+        .popup-field {
+            margin: 10px 0;
+            padding: 8px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .popup-field:last-child {
+            border-bottom: none;
+        }
+
+        .popup-label {
+            font-size: 12px;
+            color: #718096;
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .popup-value {
+            font-size: 14px;
+            color: #2d3748;
+        }
+
+        .popup-value a {
+            color: #3182ce;
+            text-decoration: none;
+        }
+
+        .popup-value a:hover {
+            text-decoration: underline;
+        }
+
+        .popup-status {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .popup-status.active {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .popup-status.inactive {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+
+        .popup-status.unknown {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .stone-types {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .stone-tag {
+            background: #edf2f7;
+            color: #4a5568;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+            }
+
+            .sidebar {
+                border-right: none;
+                border-bottom: 1px solid #ddd;
+                max-height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>⛏️ Vermont Stone Quarries Map</h1>
+        <p>Explore Vermont's historic and active granite, marble, and slate quarries</p>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <div class="stats-overview">
+                <h2>Quarry Overview</h2>
+                <div class="stat-item">
+                    <span class="stat-label">Total Quarries</span>
+                    <span class="stat-value" id="totalQuarries">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Active Operations</span>
+                    <span class="stat-value" id="activeQuarries">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Granite Sites</span>
+                    <span class="stat-value" id="graniteCount">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Marble Sites</span>
+                    <span class="stat-value" id="marbleCount">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Slate Sites</span>
+                    <span class="stat-value" id="slateCount">-</span>
+                </div>
+            </div>
+
+            <div class="legend">
+                <h3>Stone Types</h3>
+                <div class="legend-item">
+                    <div class="legend-marker granite">🪨</div>
+                    <span>Granite Quarries</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-marker marble">⬜</div>
+                    <span>Marble Quarries</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-marker slate">🔲</div>
+                    <span>Slate Quarries</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-marker mixed">🔷</div>
+                    <span>Mixed/Multiple Stone Types</span>
+                </div>
+            </div>
+
+            <div class="quarry-list">
+                <h2>All Quarries</h2>
+                <div id="quarryListContainer"></div>
+            </div>
+        </div>
+
+        <div id="map"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="quarries-data.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
